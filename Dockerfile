@@ -1,17 +1,16 @@
 FROM node:22-slim AS base
-RUN npm install -g pnpm@12.15.0
 
 FROM base AS deps
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 FROM base AS prod-deps
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 FROM base AS builder
 WORKDIR /app
@@ -30,7 +29,7 @@ ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
 ENV NEXT_PUBLIC_GOOGLE_ANALYTICS_ID=${NEXT_PUBLIC_GOOGLE_ANALYTICS_ID}
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN JWT_SECRET="${JWT_SECRET:-build-time-placeholder-only}" pnpm build
+RUN JWT_SECRET="${JWT_SECRET:-build-time-placeholder-only}" npm run build
 
 FROM base AS runner
 WORKDIR /app
@@ -52,4 +51,4 @@ COPY --from=builder /app/scripts ./scripts
 
 EXPOSE 3000
 
-CMD ["pnpm", "start"]
+CMD ["npm", "run", "start"]
